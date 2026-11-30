@@ -69,6 +69,22 @@ class SpringAiMovieSelectionClientTests {
 				"Mystery", "A preference.", List.of(new Movie("Candidate", 2020, "Mystery", "Synopsis."))));
 	}
 
+	@Test
+	void deduplicatesRepeatedMovieIdsFromSmallModels() {
+		ChatModel chatModel = mock(ChatModel.class);
+		when(chatModel.call(any(Prompt.class))).thenReturn(chatResponse(
+				"{\"selections\":[{\"movieId\":9,\"reason\":\"First match.\"},{\"movieId\":10,\"reason\":\"Second match.\"},{\"movieId\":9,\"reason\":\"Repeated match.\"}]}"));
+		when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
+		SpringAiMovieSelectionClient client = new SpringAiMovieSelectionClient(ChatClient.builder(chatModel));
+
+		MovieSelectionResponse response = client.select(
+				"Mystery", "Clever mystery.", List.of(new Movie("Candidate", 2020, "Mystery", "Synopsis.")));
+
+		assertEquals(2, response.selections().size());
+		assertEquals(9L, response.selections().get(0).movieId());
+		assertEquals(10L, response.selections().get(1).movieId());
+	}
+
 	private ChatResponse chatResponse(String content) {
 		return new ChatResponse(List.of(new Generation(new AssistantMessage(content))));
 	}
